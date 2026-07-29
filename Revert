@@ -1,0 +1,129 @@
+local shared = odh_shared_plugins
+local section = shared.AddSection("KYRPT EFFECT Auto Revert")
+
+local internal_shared = odh_internal_shared
+local gpl_preset = internal_shared.MM2_GPL
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local enabled = false
+local currentProfile = ""
+
+local function GetPing()
+    local ping = LocalPlayer:GetNetworkPing()
+    return math.floor((ping > 0 and ping or 0.06) * 1000)
+end
+
+local function GetKYRPTConfig(ping)
+    if ping <= 80 then
+        return {
+            Name = "KYRPT CRISP",
+            Vertical = 134,
+            Horizontal = 144,
+            X = -1,
+            Y = -3,
+            Z = 0,
+            Sim = 32,
+            Interval = 26
+        }
+
+    elseif ping <= 160 then
+        return {
+            Name = "KYRPT BALANCED",
+            Vertical = 152,
+            Horizontal = 166,
+            X = -4,
+            Y = -6,
+            Z = 0,
+            Sim = 48,
+            Interval = 40
+        }
+
+    elseif ping <= 240 then
+        return {
+            Name = "KYRPT COMPENSATED",
+            Vertical = 164,
+            Horizontal = 180,
+            X = -6,
+            Y = -7,
+            Z = 0,
+            Sim = 64,
+            Interval = 56
+        }
+
+    else
+        return {
+            Name = "KYRPT DESYNC",
+            Vertical = 172,
+            Horizontal = 190,
+            X = -8,
+            Y = -9,
+            Z = 0,
+            Sim = 76,
+            Interval = 66
+        }
+    end
+end
+
+local function ApplyConfig(cfg)
+    if not internal_shared["RevertSettings_PrioritizeYourPing"] then
+        gpl_preset[1]()
+    end
+
+    if not internal_shared["RevertSettings_PredictJump"] then
+        gpl_preset[2]()
+    end
+
+    if not internal_shared["RevertSettings_PredictLag"] then
+        gpl_preset[3]()
+    end
+
+    gpl_preset[4](cfg.Sim)
+    gpl_preset[5](cfg.Interval)
+
+    gpl_preset[7](cfg.X)
+    gpl_preset[8](cfg.Y)
+    gpl_preset[9](cfg.Z)
+
+    gpl_preset[10](cfg.Horizontal)
+    gpl_preset[11](cfg.Vertical)
+end
+
+section:AddToggle("Enable KYRPT Auto Revert", function(state)
+    enabled = state
+
+    if state then
+        print("[KYRPT] Auto Revert Enabled")
+    else
+        print("[KYRPT] Auto Revert Disabled")
+    end
+end)
+
+section:AddLabel("KYRPT EFFECT automatically changes presets based on ping")
+section:AddLabel("CRISP | BALANCED | COMPENSATED | DESYNC")
+
+task.spawn(function()
+    while task.wait(2) do
+        if not enabled then
+            continue
+        end
+
+        local ping = GetPing()
+        local cfg = GetKYRPTConfig(ping)
+
+        ApplyConfig(cfg)
+
+        if currentProfile ~= cfg.Name then
+            currentProfile = cfg.Name
+
+            print(
+                string.format(
+                    "[KYRPT] %s Applied | Ping: %dms",
+                    cfg.Name,
+                    ping
+                )
+            )
+        end
+    end
+end)
